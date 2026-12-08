@@ -2,6 +2,8 @@
 
 Quando uma leitura retorna os dados corretos, mas aumenta a latência ou a pressão no banco, investigue o trabalho intermediário antes de mudar a regra de negócio.
 
+Telemetria reúne sinais sobre o funcionamento da aplicação: métricas mostram tendências, logs registram eventos e rastreamentos mostram o caminho de uma requisição entre serviços. Nesse rastreamento, cada operação aparece como um span com duração e contexto. Um span de banco representa, por exemplo, a execução de uma consulta.
+
 Uma sequência prática:
 
 1. Use o rastreamento distribuído para localizar spans de banco que concentram tempo relevante. Compare a duração da consulta com a duração total da requisição.
@@ -21,6 +23,8 @@ O critério de decisão é a evidência: menos trabalho no SQL, com resultado eq
 🇺🇸 English
 
 When a read returns the right data but increases latency or database pressure, investigate intermediate work before changing the business rule.
+
+Telemetry collects signals about how an application is operating: metrics show trends, logs record events, and traces show a request's path across services. In a trace, each operation appears as a span with duration and context. A database span represents, for example, a query execution.
 
 A practical sequence:
 
