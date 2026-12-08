@@ -135,6 +135,71 @@ skills:
         - work/previews
       enabled: true
 
+    - id: linkedin-post-writer
+      path: 01-skills/linkedin-skills-upstream/skills/linkedin-post-writer
+      entrypoint: 01-skills/linkedin-skills-upstream/skills/linkedin-post-writer/SKILL.md
+      purpose: Estruturar posts de LinkedIn com abertura específica e conteúdo fundamentado nas fontes.
+      channels: [linkedin]
+      inputs:
+        - 00-inbox
+        - 02-conteudos/01-ideias
+        - 03-referencias
+        - 06-conhecimentos
+      outputs:
+        - 02-conteudos/02-rascunhos/linkedin
+      enabled: true
+
+    - id: linkedin-repurposer
+      path: 01-skills/linkedin-skills-upstream/skills/linkedin-repurposer
+      entrypoint: 01-skills/linkedin-skills-upstream/skills/linkedin-repurposer/SKILL.md
+      purpose: Adaptar artigos e outros materiais para posts nativos do LinkedIn.
+      channels: [linkedin]
+      inputs:
+        - 02-conteudos/02-rascunhos/medium
+        - 03-referencias
+        - 06-conhecimentos
+      outputs:
+        - 02-conteudos/02-rascunhos/linkedin
+      enabled: true
+
+    - id: linkedin-humanizer
+      path: 01-skills/linkedin-skills-upstream/skills/linkedin-humanizer
+      entrypoint: 01-skills/linkedin-skills-upstream/skills/linkedin-humanizer/SKILL.md
+      purpose: Revisar posts para identificar clichês, ritmo mecânico e linguagem genérica.
+      channels: [linkedin]
+      inputs:
+        - 02-conteudos/02-rascunhos/linkedin
+      outputs:
+        - 02-conteudos/02-rascunhos/linkedin
+      enabled: true
+
+    - id: linkedin-hook-extractor
+      path: 01-skills/linkedin-skills-upstream/skills/linkedin-hook-extractor
+      entrypoint: 01-skills/linkedin-skills-upstream/skills/linkedin-hook-extractor/SKILL.md
+      purpose: Analisar e propor aberturas de LinkedIn baseadas no conteúdo e nas fontes fornecidas.
+      channels: [linkedin]
+      inputs:
+        - 02-conteudos/02-rascunhos/medium
+        - 03-referencias
+      outputs:
+        - 02-conteudos/02-rascunhos/linkedin
+      enabled: true
+
+    - id: marketingskills-copy-editing
+      path: 01-skills/marketingskills-upstream/skills/copy-editing
+      entrypoint: 01-skills/marketingskills-upstream/skills/copy-editing/SKILL.md
+      purpose: Revisar clareza, concisao, consistencia de voz, especificidade e suporte factual em textos existentes, aplicando apenas os metodos editoriais relevantes ao conteudo tecnico.
+      channels: [medium, linkedin]
+      inputs:
+        - 02-conteudos/02-rascunhos/medium
+        - 02-conteudos/02-rascunhos/linkedin
+        - 03-referencias
+        - 06-conhecimentos
+      outputs:
+        - 02-conteudos/02-rascunhos/medium
+        - 02-conteudos/02-rascunhos/linkedin
+      enabled: true
+
     - id: bilingual-editorial-output
       path: 01-skills/custom/bilingual-editorial-output
       entrypoint: 01-skills/custom/bilingual-editorial-output/SKILL.md
@@ -290,7 +355,7 @@ channels:
     enabled: true
     draft_path: 02-conteudos/02-rascunhos/linkedin
     published_path: 02-conteudos/04-publicados/linkedin
-    skill_ids: [linkedin-skill, impersonal-editorial-tone, linkedin-character-limit, linkedin-max-detail, media-reference-tracking]
+    skill_ids: [linkedin-skill, linkedin-post-writer, linkedin-humanizer, linkedin-hook-extractor, linkedin-repurposer, impersonal-editorial-tone, linkedin-character-limit, linkedin-max-detail, media-reference-tracking]
     review_required: true
     scheduling_requires_approval: true
   custom: []
@@ -303,14 +368,14 @@ workflows:
       - classify_knowledge_and_data
       - choose_channel
   medium-draft:
-    skill_ids: [online-writing, impersonal-editorial-tone, media-reference-tracking, editorial-preview]
+    skill_ids: [online-writing, impersonal-editorial-tone, marketingskills-copy-editing, media-reference-tracking, editorial-preview]
     final_step: render_editorial_preview
     input_paths:
       [00-inbox, 02-conteudos/01-ideias, 03-referencias, 06-conhecimentos]
     output_path: 02-conteudos/02-rascunhos/medium
     approval_gate: human_review
   linkedin-draft:
-    skill_ids: [linkedin-skill, impersonal-editorial-tone, linkedin-character-limit, linkedin-max-detail, media-reference-tracking]
+    skill_ids: [linkedin-skill, linkedin-post-writer, linkedin-humanizer, impersonal-editorial-tone, marketingskills-copy-editing, linkedin-character-limit, linkedin-max-detail, media-reference-tracking]
     input_paths:
       [
         00-inbox,

@@ -36,7 +36,7 @@ Depois da escolha:
 
 ### LinkedIn
 
-Carregue `01-skills/linkedin/skills/linkedin-skill/SKILL.md`.
+Carregue `01-skills/linkedin/skills/linkedin-skill/SKILL.md` e `01-skills/linkedin-skills-upstream/skills/linkedin-post-writer/SKILL.md`. Revise o texto com `01-skills/linkedin-skills-upstream/skills/linkedin-humanizer/SKILL.md`, subordinado ao tom impessoal local.
 
 Para criacao de rascunho, aplique principalmente:
 
@@ -52,7 +52,7 @@ Salve o resultado em `02-conteudos/02-rascunhos/linkedin/`. Artefatos operaciona
 
 Carregue `01-skills/online-writing/skills/create-medium-post/SKILL.md`.
 
-Salve o artigo em `02-conteudos/02-rascunhos/medium/`, mantendo o alvo de 800 a 1.200 palavras para o corpo quando o material comportar esse formato. Nao fabrique fontes ou metadados de publicacao.
+Salve o artigo em `02-conteudos/02-rascunhos/medium/`, mantendo o alvo de 800 a 1.200 palavras para o corpo quando o material comportar esse formato. Nao fabrique fontes ou metadados de publicacao. Ao adaptar um artigo já existente, carregue `01-skills/linkedin-skills-upstream/skills/linkedin-repurposer/SKILL.md`.
 
 ### Ambos
 

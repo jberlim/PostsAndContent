@@ -1,239 +1,129 @@
 🇧🇷 Português
 
-# Quando uma consulta correta faz trabalho demais
+# Como investigar consultas que fazem trabalho desnecessário
 
-*Como telemetria, cardinalidade e dados normalizados ajudaram a reduzir o custo de uma leitura sem mudar a regra de negócio.*
+*Um roteiro para localizar leituras custosas, entender a causa no SQL e escolher ajustes que preservem o resultado funcional.*
 
-Uma consulta pode retornar exatamente os contratos esperados e ainda assim estar fazendo o banco trabalhar muito mais do que deveria.
+Uma consulta pode retornar os registros esperados e ainda consumir recursos além do necessário. Para investigar esse tipo de problema, siga a evidência da requisição até o banco: localize as operações demoradas, examine o SQL e o plano, avalie a cardinalidade intermediária e confirme se os filtros correspondem ao formato dos dados.
 
-Isso acontece quando duas coleções relacionadas são carregadas ao mesmo tempo. Se um contrato possui vários serviços e várias empresas associadas, uma combinação relacional pode repetir cada serviço para cada empresa. O resultado continua semanticamente correto depois da materialização, mas o banco precisa produzir e transportar muitas linhas intermediárias.
+Esse roteiro é útil quando a aplicação apresenta latência ou pressão no banco, mas a regra de negócio parece correta. Ele não pressupõe que a causa seja um índice ausente. A investigação deve identificar qual trabalho é feito, por que ocorre e se a correção mantém os mesmos resultados.
 
-O problema não era a regra de elegibilidade. Era a forma como a pergunta estava sendo traduzida para SQL.
+## 1. Use rastreamento para localizar a leitura
 
-## O primeiro passo foi parar de adivinhar
+Em aplicações distribuídas, uma requisição ou mensagem passa por diversas camadas. O rastreamento registra essa jornada em spans, intervalos associados a operações como chamadas HTTP, processamento de mensagens e consultas ao banco.
 
-A investigação começou com telemetria, não com uma alteração no código.
+Filtre os spans de banco pelo limiar operacional usado pela equipe. Agrupe por consulta, rota ou tipo de mensagem para identificar os caminhos frequentes e os casos que concentram tempo. Compare também a duração total da requisição com a parcela atribuída ao banco. Se o span de banco explica pouco da latência, otimizar SQL pode não tratar o problema principal.
 
-Em uma aplicação distribuída, uma requisição ou mensagem atravessa várias camadas. O rastreamento distribuído registra essa passagem como spans: pequenos intervalos que mostram onde o tempo foi gasto. Quando o banco de dados também aparece nesses spans, fica possível separar o tempo de processamento da aplicação do tempo de execução das consultas.
+O rastreamento aponta onde investigar; não explica sozinho a causa. Para cada leitura relevante, reúna o SQL gerado pelo ORM, o plano de execução e os parâmetros representativos. Em seguida, verifique quantas linhas são lidas e quantas são produzidas antes da materialização. A diferença entre esses números pode revelar trabalho que a aplicação descarta depois.
 
-Em vez de procurar “a consulta lenta” olhando apenas para o código, a equipe filtrou os spans de banco acima de um limiar operacional e comparou os cenários mais frequentes. A telemetria apontou quais leituras mereciam investigação; ela não foi usada para concluir sozinha qual era a correção.
+## 2. Procure multiplicação entre coleções
 
-Depois, cada consulta foi analisada com três perguntas:
+Uma consulta que inclui uma coleção relacionada pode ser adequada. O risco muda quando a mesma consulta raiz inclui duas coleções independentes.
 
-1. Qual SQL o ORM estava gerando?
-2. Quantas linhas o banco precisava produzir antes da materialização?
-3. Quais filtros estavam impedindo uma busca mais direta?
+Considere um contrato com `S` serviços e `E` empresas associadas. Uma junção entre as duas coleções pode gerar até `S × E` combinações intermediárias para esse contrato. Com quatro serviços e três empresas, por exemplo, a consulta pode produzir doze combinações antes de o ORM reconstruir os objetos. O exemplo descreve o formato relacional; a cardinalidade real depende das relações e do SQL gerado.
 
-Essa sequência é importante. Duração é um sinal. O plano, a cardinalidade e os dados envolvidos explicam o sinal.
+No plano e no SQL, compare as linhas estimadas e observadas nas junções. Verifique se cada serviço é repetido para cada empresa e se essas repetições existem apenas para transportar as duas coleções no mesmo resultado. Dados de teste pequenos podem esconder o custo: aumente a quantidade de itens relacionados e observe como o número de linhas cresce.
 
-## O problema estava na combinação, não na coleção isolada
+Quando a multiplicação for confirmada e as coleções precisarem ser carregadas, `AsSplitQuery()` pode orientar o ORM a emitir consultas separadas para a raiz e para cada coleção. Isso evita a combinação entre dimensões independentes, mas pode aumentar o número de viagens ao banco e exige atenção à consistência dos dados entre consultas. Compare a forma e o custo total de ambas as alternativas no contexto real.
 
-Carregar uma coleção relacionada não é necessariamente caro. O risco aparece quando duas coleções são incluídas na mesma consulta raiz.
+Não divida toda consulta que contém `Include`. Uma única coleção não cria, por si só, a multiplicação entre coleções. Use a forma do SQL e a cardinalidade medida como critério.
 
-Considere uma forma simplificada:
+## 3. Verifique filtros que aplicam funções às colunas
 
-```text
-contrato
-├── serviços
-└── empresas associadas
-```
+Observe se o filtro transforma a coluna antes da comparação. Um exemplo é aplicar `UPPER` ou `ToUpper` à coluna e ao parâmetro para comparar valores sem distinguir maiúsculas de minúsculas.
 
-Se o contrato possui `S` serviços e `E` empresas, uma junção pode produzir até `S × E` combinações intermediárias para aquele contrato. A aplicação pode reconstruir as duas coleções depois, mas o banco já pagou o custo de gerar as combinações.
+A função pode atender a uma necessidade de consistência, mas também pode impedir que o banco use um índice comum como uma busca direta. O efeito depende do banco, do índice e do plano: confirme a operação escolhida pelo otimizador em vez de presumir que toda função inutiliza todo índice.
 
-Esse é um problema de cardinalidade intermediária. Não significa que existam mais serviços ou empresas no domínio. Significa que a representação da leitura repete dados para carregar duas dimensões independentes no mesmo resultado.
+Se os valores puderem ser normalizados na entrada, defina a convenção na fronteira de escrita e aplique-a aos dados existentes. Depois, compare a coluna armazenada com um parâmetro normalizado, sem transformar a coluna durante a leitura. Valide registros antigos, regras de comparação e unicidade antes de retirar a transformação. Sem uma convenção consistente, a consulta pode ficar mais rápida e deixar de encontrar correspondências válidas.
 
-A consulta também pode parecer aceitável em um cenário pequeno. O comportamento muda quando uma das coleções cresce. Por isso, testar apenas com poucos registros não protege contra o caso que realmente pressiona o banco.
+## 4. Meça a concorrência junto com o custo de cada consulta
 
-## A solução foi separar o carregamento
+Uma consulta mais eficiente ainda pode pressionar o banco quando muitas mensagens a executam ao mesmo tempo. A concorrência multiplica conexões, CPU, I/O e memória usados no mesmo intervalo.
 
-Quando duas coleções independentes precisam ser carregadas, `AsSplitQuery()` permite que o ORM emita consultas separadas em vez de construir uma única combinação entre elas.
+Ajuste limites de prefetch e de mensagens simultâneas com base em vazão necessária, backlog, latência e recursos do banco. Observe esses sinais antes e depois da mudança. Menos concorrência pode reduzir picos de carga, mas também pode aumentar o tempo para esvaziar a fila. O ajuste busca equilíbrio para aquela capacidade e aquele padrão de tráfego; não é uma regra universal.
 
-A forma conceitual passa a ser:
+## 5. Preserve o comportamento ao otimizar
 
-```text
-consulta raiz       → contratos elegíveis
-consulta de serviços → serviços dos contratos encontrados
-consulta de empresas → empresas dos contratos encontrados
-```
+Antes de alterar a consulta, registre os critérios que definem a elegibilidade: tenant, status, método de verificação, unidade de produto e empresa associada, quando fizerem parte do fluxo. Depois da alteração, compare os identificadores e as relações retornadas nos mesmos cenários funcionais.
 
-O objetivo não é reduzir o número de objetos que a aplicação precisa receber. O objetivo é impedir que o banco crie linhas duplicadas apenas para transportar essas relações.
+Avalie separadamente a forma da leitura e o resultado da regra de negócio. O SQL deve evitar trabalho intermediário que não seja necessário, enquanto a aplicação continua retornando os mesmos contratos elegíveis. Inclua cenários com coleções vazias, coleções maiores e dados com diferentes formatos de capitalização quando isso fizer parte do contrato.
 
-Essa mudança exige um cuidado: nem todo `Include` precisa ser dividido. Um fluxo que carrega somente uma coleção não tem a mesma multiplicação entre coleções. Aplicar a opção indiscriminadamente aumenta a complexidade sem evidência de benefício.
+## Uma sequência reutilizável
 
-O critério deve ser a forma do resultado SQL, não a presença da palavra “coleção” no código.
+A investigação pode ser resumida em cinco perguntas:
 
-## A comparação de texto também estava no lugar errado
+1. Qual span de banco concentra tempo relevante?
+2. O que o SQL e o plano fazem com os dados?
+3. As junções multiplicam linhas antes da materialização?
+4. Os filtros transformam colunas que poderiam ser comparadas diretamente?
+5. A mudança reduz o trabalho sem alterar os resultados funcionais?
 
-Outro ponto apareceu nos filtros de uma unidade de produto. A consulta aplicava uma transformação de maiúsculas sobre a coluna e sobre o parâmetro para aceitar diferenças de capitalização.
+As respostas ajudam a escolher entre separar o carregamento, alinhar a normalização dos dados ou ajustar a concorrência. Meça cada alteração no cenário correspondente e mantenha a solução apenas quando a evidência mostrar menos trabalho com comportamento equivalente.
 
-Essa estratégia resolve uma inconsistência de dados durante a leitura, mas coloca uma função sobre a coluna filtrada. Dependendo do banco e dos índices disponíveis, isso pode impedir uma busca tão direta quanto uma igualdade simples.
-
-A correção não foi simplesmente remover a transformação. Primeiro, a entrada passou a ser normalizada no limite de escrita e os dados persistidos passaram a seguir a mesma convenção. Só então a leitura pôde comparar:
-
-```text
-coluna_normalizada = valor_normalizado
-```
-
-A distinção é importante. Remover `UPPER` ou `ToUpper` sem garantir a consistência dos dados apenas troca um custo de consulta por uma falha de correlação. A otimização depende da combinação entre contrato de escrita e contrato de leitura.
-
-## Menos concorrência também pode significar mais estabilidade
-
-Mesmo depois de corrigir a forma das consultas, havia uma segunda dimensão: quantas mensagens podiam executar simultaneamente.
-
-Uma concorrência alta aumenta o throughput potencial, mas também multiplica consultas, conexões, CPU, I/O e memória usados ao mesmo tempo. Quando cada mensagem precisa localizar contratos e relações, o banco pode receber uma onda de leituras caras.
-
-Por isso, o limite de prefetch e de mensagens concorrentes foi reduzido para um valor controlado. A decisão não foi apresentada como “quanto menor, melhor”. Foi um ajuste operacional para equilibrar vazão e pressão no banco, com observação de backlog, latência, conexões e recursos.
-
-Esse tipo de ajuste deve ser medido como controle de fluxo, não como otimização isolada da consulta. Uma consulta melhor executada em cinquenta mensagens simultâneas ainda pode saturar o banco.
-
-## O que precisava continuar igual
-
-O objetivo não era mudar quais contratos eram elegíveis. Os filtros de tenant, status, método de verificação, unidade de produto e empresa associada continuaram fazendo parte da correlação.
-
-Também era necessário preservar os eventos e os fluxos de processamento. A mudança deveria alterar o trabalho intermediário da leitura, não o significado do resultado.
-
-As validações, portanto, precisaram verificar duas coisas ao mesmo tempo:
-
-- a consulta não produzia mais a combinação desnecessária entre coleções;
-- os mesmos contratos e relações continuavam sendo retornados nos cenários funcionais.
-
-Performance sem equivalência funcional é apenas uma regressão rápida.
-
-## A regra prática
-
-Há três perguntas reutilizáveis neste tipo de investigação:
-
-1. A telemetria mostra onde o tempo está sendo gasto?
-2. A cardinalidade do SQL corresponde ao que a aplicação realmente precisa?
-3. Os dados estão normalizados antes da consulta, permitindo filtros diretos?
-
-Quando a resposta é não, a solução pode envolver mais do que um índice. Pode ser necessário mudar a forma de carregar relações, alinhar a normalização com a fronteira de escrita e limitar a concorrência para que o banco consiga absorver o fluxo.
-
-O ganho mais seguro não é prometer uma porcentagem universal de latência. É remover trabalho que nunca foi necessário: linhas intermediárias duplicadas, transformações repetidas sobre colunas e consultas concorrentes demais para a capacidade observada.
-
-É assim que uma consulta correta deixa de ser apenas correta e passa a ser proporcional à pergunta que precisa responder.
-
-*Nota de origem: este texto foi elaborado a partir de uma experiência técnica interna anonimizada. Nomes, métricas e detalhes proprietários foram omitidos; os mecanismos descritos são apresentados como práticas generalizáveis.*
+*Nota de origem: este material parte de uma experiência técnica interna anonimizada. Identificadores e detalhes proprietários foram omitidos; os exemplos são explicativos e cada recomendação requer validação no banco e na aplicação em que for usada.*
 
 ----------------------------
 
 🇺🇸 English
 
-# When a Correct Query Does Too Much Work
+# How to investigate queries that do unnecessary work
 
-*How telemetry, cardinality, and normalized data helped reduce the cost of a read without changing the business rule.*
+*A practical sequence for locating costly reads, finding the cause in SQL, and choosing changes that preserve functional results.*
 
-A query can return exactly the expected contracts and still make the database work far harder than necessary.
+A query can return the expected records and still consume more resources than necessary. To investigate this kind of problem, follow the evidence from the request to the database: locate slow operations, inspect the SQL and execution plan, evaluate intermediate cardinality, and check whether filters match the way data is stored.
 
-This happens when two related collections are loaded at the same time. If a contract has several services and several associated companies, a relational join can repeat every service for every company. The final result may still be semantically correct after materialization, but the database has already generated and transported many intermediate rows.
+This sequence applies when an application shows latency or database pressure while its business rule appears correct. It does not assume that the cause is a missing index. The investigation should identify what work is happening, why it happens, and whether a proposed change returns the same results.
 
-The problem was not the eligibility rule. It was the way the question had been translated into SQL.
+## 1. Use tracing to locate the read
 
-## The first step was to stop guessing
+In distributed applications, a request or message passes through several layers. Tracing records that path as spans, which are intervals associated with operations such as HTTP calls, message processing, and database queries.
 
-The investigation started with telemetry, not a code change.
+Filter database spans by the operational threshold used by the team. Group them by query, route, or message type to identify frequent paths and cases that account for meaningful time. Also compare total request duration with the portion attributed to the database. If database spans explain little of the latency, SQL tuning may not address the main problem.
 
-In a distributed application, a request or message crosses multiple layers. Distributed tracing records that journey as spans: small intervals that show where time was spent. When database operations appear in those spans, it becomes possible to separate application processing time from query execution time.
+Tracing points to where to investigate; it does not explain the cause on its own. For each relevant read, collect the SQL generated by the ORM, the execution plan, and representative parameters. Then check how many rows are read and how many are produced before materialization. A gap between those numbers can reveal work that the application later discards.
 
-Instead of looking only at code and searching for “the slow query,” the team filtered database spans above an operational threshold and compared the most relevant scenarios. Telemetry identified which reads deserved investigation; it did not, by itself, prove what the fix should be.
+## 2. Look for multiplication across collections
 
-Each query was then examined through three questions:
+A query that includes one related collection can be appropriate. The risk changes when the same root query includes two independent collections.
 
-1. What SQL was the ORM generating?
-2. How many rows did the database have to produce before materialization?
-3. Which filters were preventing a more direct lookup?
+Consider a contract with `S` services and `E` associated companies. A join across both collections can produce up to `S × E` intermediate combinations for that contract. With four services and three companies, for example, the query can produce twelve combinations before the ORM reconstructs the objects. This illustrates the relational shape; actual cardinality depends on the relationships and generated SQL.
 
-That sequence matters. Duration is a signal. The plan, cardinality, and data explain the signal.
+In the plan and SQL, compare estimated and observed rows at each join. Check whether every service repeats for every company and whether those repetitions exist only to carry both collections in one result. Small test datasets can hide the cost: increase the number of related items and observe how the row count grows.
 
-## The problem was the combination, not either collection alone
+When multiplication is confirmed and both collections are needed, `AsSplitQuery()` can direct the ORM to issue separate queries for the root and each collection. This avoids combining independent dimensions, but may increase round trips and requires attention to data consistency across queries. Compare the shape and total cost of both options in the real context.
 
-Loading one related collection is not automatically expensive. The risk appears when two collections are included in the same root query.
+Do not split every query that contains an `Include`. A single collection does not, by itself, create cross-collection multiplication. Use generated SQL and measured cardinality as the criteria.
 
-Consider a simplified shape:
+## 3. Check filters that apply functions to columns
 
-```text
-contract
-├── services
-└── associated companies
-```
+Check whether a filter transforms a column before comparing it. One example is applying `UPPER` or `ToUpper` to both the column and parameter to compare values without case sensitivity.
 
-If the contract has `S` services and `E` companies, a join can produce up to `S × E` intermediate combinations for that contract. The application may reconstruct the two collections afterward, but the database has already paid the cost of generating those combinations.
+The function may meet a consistency requirement, but it can also prevent the database from using a conventional index for a direct lookup. The effect depends on the database, index, and execution plan: verify the operation selected by the optimizer instead of assuming every function disables every index.
 
-This is an intermediate-cardinality problem. It does not mean the domain contains more services or companies. It means the read representation repeats data in order to carry two independent dimensions in one result.
+If values can be normalized on input, define the convention at the write boundary and apply it to existing data. Then compare the stored column with a normalized parameter without transforming the column during the read. Validate legacy records, comparison rules, and uniqueness before removing the transformation. Without a consistent convention, the query may become faster while missing valid matches.
 
-The query may look acceptable with a small dataset. Its behavior changes when one collection grows. That is why a test with only a few related records does not protect the case that actually puts pressure on the database.
+## 4. Measure concurrency alongside per-query cost
 
-## The fix was to split the loading
+Even a more efficient query can pressure the database when many messages run it at once. Concurrency multiplies connection, CPU, I/O, and memory use in the same interval.
 
-When two independent collections need to be loaded, `AsSplitQuery()` allows the ORM to issue separate queries instead of building one combination between them.
+Adjust prefetch and simultaneous-message limits based on required throughput, backlog, latency, and database resources. Observe these signals before and after the change. Lower concurrency may reduce load spikes, but it can also increase the time needed to drain a queue. The adjustment balances a specific capacity and traffic pattern; it is not a universal rule.
 
-Conceptually, the shape becomes:
+## 5. Preserve behavior while tuning
 
-```text
-root query          → eligible contracts
-services query      → services for the selected contracts
-companies query     → companies for the selected contracts
-```
+Before changing the query, record the eligibility criteria: tenant, status, verification method, product unit, and associated company when they are part of the flow. After the change, compare returned identifiers and relationships across the same functional scenarios.
 
-The goal is not to reduce the number of objects the application needs to receive. The goal is to prevent the database from creating duplicate rows merely to transport those relationships.
+Evaluate the read shape separately from the business rule result. SQL should avoid unnecessary intermediate work while the application continues to return the same eligible contracts. Include cases with empty collections, larger collections, and different capitalization formats when those are part of the contract.
 
-This change requires judgment: not every `Include` needs to be split. A flow that loads only one collection does not have the same cross-collection multiplication. Applying the option indiscriminately adds complexity without evidence of benefit.
+## A reusable sequence
 
-The criterion should be the shape of the generated SQL, not merely the presence of the word “collection” in the code.
+The investigation can be summarized in five questions:
 
-## Text comparison was also happening in the wrong place
+1. Which database span accounts for meaningful time?
+2. What do the SQL and execution plan do with the data?
+3. Do joins multiply rows before materialization?
+4. Do filters transform columns that could be compared directly?
+5. Does the change reduce work without changing functional results?
 
-Another issue appeared in filters for a product-unit value. The query applied an uppercase transformation to both the column and the parameter so that different capitalization would still match.
+The answers help choose between splitting the load, aligning data normalization, or adjusting concurrency. Measure each change in the relevant scenario and keep it only when evidence shows less work with equivalent behavior.
 
-That strategy handles inconsistent data at read time, but it places a function on the filtered column. Depending on the database and available indexes, this can prevent a lookup as direct as a simple equality comparison.
-
-The fix was not simply to remove the transformation. The input was first normalized at the write boundary, and persisted data was brought under the same convention. Only then could the read path compare:
-
-```text
-normalized_column = normalized_value
-```
-
-The distinction matters. Removing `UPPER` or `ToUpper` without guaranteeing data consistency merely swaps a query cost for a correlation failure. The optimization depends on the write contract and the read contract agreeing.
-
-## Less concurrency can also mean more stability
-
-Even after changing the query shape, there was a second dimension: how many messages could run at the same time.
-
-High concurrency increases potential throughput, but it also multiplies simultaneous queries, connections, CPU, I/O, and memory usage. When every message has to locate contracts and relationships, the database can receive a wave of expensive reads.
-
-The prefetch and concurrent-message limits were therefore reduced to a controlled value. The decision was not “the lower, the better.” It was an operational adjustment to balance throughput and database pressure while observing backlog, latency, connections, and resource usage.
-
-This kind of change should be measured as flow control, not as an isolated query optimization. A better query can still saturate the database when executed by too many messages at once.
-
-## What had to remain unchanged
-
-The goal was not to change which contracts were eligible. Tenant, status, verification-method, product-unit, and associated-company criteria remained part of the correlation.
-
-Processing events and downstream flows also had to remain intact. The change was expected to alter the intermediate work of the read, not the meaning of its result.
-
-Validation therefore had to check both sides:
-
-- the query no longer produced the unnecessary cross-product between collections;
-- the same contracts and relationships were still returned in functional scenarios.
-
-Performance without functional equivalence is simply a fast regression.
-
-## The practical rule
-
-Three questions can be reused in this kind of investigation:
-
-1. Does telemetry show where time is being spent?
-2. Does SQL cardinality match what the application actually needs?
-3. Is data normalized before the query, allowing direct filters?
-
-When the answer is no, the solution may require more than an index. It may involve changing how relationships are loaded, aligning normalization with the write boundary, and limiting concurrency so the database can absorb the workload.
-
-The safest gain is not a universal latency percentage. It is removing work that was never necessary: duplicated intermediate rows, repeated transformations over filtered columns, and more concurrent queries than the observed capacity could sustain.
-
-That is how a correct query becomes not only correct, but proportional to the question it needs to answer.
-
-*Source note: this article was based on an anonymized internal technical experience. Names, metrics, and proprietary details were omitted; the mechanisms are presented as generalizable practices.*
-
-## Publication Notes
-
-- Claims are limited to the technical mechanisms and observed investigation logic; no universal latency or throughput result is asserted.
+*Source note: this material draws on an anonymized internal technical experience. Identifiers and proprietary details have been omitted; examples are explanatory, and each recommendation needs validation in the database and application where it is applied.*

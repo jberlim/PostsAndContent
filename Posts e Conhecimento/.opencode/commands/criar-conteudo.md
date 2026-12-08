@@ -9,10 +9,10 @@ Regras obrigatorias:
 1. Antes de escrever, editar ou salvar qualquer conteudo, use a ferramenta de perguntas com esta pergunta exata: "Voce deseja criar para LinkedIn, Medium ou Ambos?"
 2. Ofereca somente estas opcoes: `LinkedIn`, `Medium` e `Ambos`. Nao escolha um canal por inferencia e nao prossiga sem uma resposta explicita.
 3. Leia `AGENTS.md`, `config.yml` e os materiais relevantes em `00-inbox/`, `02-conteudos/01-ideias/`, `03-referencias/`, `06-conhecimentos/` e `07-dados/` antes da redacao.
-4. Carregue as skills locais `editorial-channel-router` e `impersonal-editorial-tone` e, conforme a resposta, as skills de producao existentes:
-   - `LinkedIn`: `linkedin-skill`.
-   - `Medium`: `create-medium-post`.
-   - `Ambos`: use as duas skills e produza duas adaptacoes nativas, nunca uma copia literal.
+4. Carregue as skills locais `editorial-channel-router`, `impersonal-editorial-tone` e `marketingskills-copy-editing` e, conforme a resposta, as skills de producao existentes. Na revisao, use da skill de edicao os metodos de clareza, concisao, consistencia de voz, especificidade e suporte factual. Ignore suas orientacoes de conversao, CTA, apelo emocional e prova comercial; prevalecem o tom impessoal e as regras tecnicas locais:
+   - `LinkedIn`: `linkedin-skill`, `linkedin-post-writer` e `linkedin-humanizer`.
+   - `Medium`: `create-medium-post`. Se houver artigo pronto para adaptar, use também `linkedin-repurposer`.
+   - `Ambos`: use as duas skills e produza duas adaptacoes nativas, nunca uma copia literal. Para LinkedIn, use `linkedin-post-writer` e revise com `linkedin-humanizer`.
    - Em qualquer canal, carregue tambem `media-reference-tracking` quando houver
      imagens, videos, GIFs ou outros assets em `04-midias`.
 5. Para LinkedIn, crie somente um rascunho no diretorio `02-conteudos/02-rascunhos/linkedin/`. Nao agende, publique, envie ou conecte contas.

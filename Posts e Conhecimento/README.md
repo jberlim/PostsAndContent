@@ -14,6 +14,8 @@ Repositorio pessoal para criar, revisar e publicar conteudo no Medium e no Linke
 |-- 01-skills/
 |   |-- online-writing/              # Pipeline de escrita e Medium
 |   |-- linkedin/                    # Criacao, revisao e agendamento de LinkedIn
+|   |-- linkedin-skills-upstream/    # Skills selecionadas para redacao no LinkedIn
+|   |-- marketingskills-upstream/ # Edicao de texto selecionada para conteudo tecnico
 |   `-- agent-skills/                # Workflows gerais para agentes
 |-- 02-conteudos/
 |   |-- 01-ideias/
@@ -44,6 +46,8 @@ Repositorio pessoal para criar, revisar e publicar conteudo no Medium e no Linke
 
 - Medium e escrita online: `01-skills/online-writing/`
 - LinkedIn: `01-skills/linkedin/skills/linkedin-skill/`
+- Skills selecionadas de escrita no LinkedIn: `01-skills/linkedin-skills-upstream/skills/`
+- Edicao de texto para Medium e LinkedIn: `01-skills/marketingskills-upstream/skills/copy-editing/` (métodos aplicados com as regras locais de tom impessoal).
 - Workflows auxiliares: `01-skills/agent-skills/`
 
 ## Command local

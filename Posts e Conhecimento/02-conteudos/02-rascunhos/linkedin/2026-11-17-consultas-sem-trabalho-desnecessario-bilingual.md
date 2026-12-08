@@ -1,30 +1,18 @@
 🇧🇷 Português
 
-Uma consulta pode retornar exatamente os dados corretos e ainda assim fazer o banco trabalhar demais.
+Quando uma leitura retorna os dados corretos, mas aumenta a latência ou a pressão no banco, investigue o trabalho intermediário antes de mudar a regra de negócio.
 
-O problema aparece quando duas coleções relacionadas são carregadas na mesma consulta. Se um contrato possui vários serviços e várias empresas associadas, a junção pode repetir cada serviço para cada empresa:
+Uma sequência prática:
 
-`serviços × empresas = linhas intermediárias`
+1. Use o rastreamento distribuído para localizar spans de banco que concentram tempo relevante. Compare a duração da consulta com a duração total da requisição.
+2. Examine o SQL gerado, o plano e as linhas produzidas antes da materialização. Duas coleções independentes na mesma consulta podem multiplicar linhas: `serviços × empresas`.
+3. Se essa multiplicação for confirmada, compare a consulta única com `AsSplitQuery()`. Considere também o custo adicional de viagens ao banco.
+4. Verifique funções como `UPPER` ou `ToUpper` aplicadas à coluna filtrada. Normalize na escrita antes de comparar diretamente e confirme o efeito no plano.
+5. Meça a concorrência. Mais mensagens simultâneas multiplicam conexões e uso de CPU, I/O e memória.
 
-A aplicação pode reconstruir as coleções depois, mas o banco já pagou o custo de gerar e transportar essas combinações.
+A validação precisa preservar os critérios de elegibilidade e os mesmos resultados funcionais. Uma consulta mais rápida que deixa de encontrar registros não é uma otimização correta.
 
-A investigação começou com telemetria. Rastreamento distribuído mostrou quais spans de banco ultrapassavam o limiar observado. Depois, a análise do SQL gerado, da cardinalidade e dos filtros revelou que o problema estava na forma da leitura, não na regra de elegibilidade.
-
-A correção combinou três decisões:
-
-- usar `AsSplitQuery()` quando duas coleções independentes precisavam ser carregadas;
-- normalizar os valores na escrita e comparar diretamente a coluna já normalizada, sem aplicar `UPPER`/`ToUpper` sobre o campo filtrado;
-- reduzir a concorrência de mensagens para equilibrar vazão, conexões, CPU, I/O e pressão no banco.
-
-O detalhe importante é que remover a transformação da consulta só é seguro quando a escrita garante a mesma convenção. Caso contrário, a otimização pode virar falha de correlação.
-
-Também não basta medir apenas a duração. É preciso observar o SQL, as linhas intermediárias, o plano, os buffers e o comportamento sob concorrência.
-
-O resultado mais seguro de afirmar não é uma porcentagem universal de latência. É a remoção de trabalho desnecessário: combinações duplicadas, transformações repetidas e consultas simultâneas demais para a capacidade observada.
-
-Escrevi no Medium sobre essa abordagem, os trade-offs e a validação necessária para melhorar a forma da consulta sem mudar o significado do resultado.
-
-Nota: este relato é baseado em uma experiência técnica anonimizada; detalhes proprietários foram omitidos.
+O critério de decisão é a evidência: menos trabalho no SQL, com resultado equivalente e comportamento aceitável sob a concorrência observada.
 
 #Performance #Database #SoftwareArchitecture
 
@@ -32,34 +20,23 @@ Nota: este relato é baseado em uma experiência técnica anonimizada; detalhes 
 
 🇺🇸 English
 
-A query can return exactly the right data and still make the database do too much work.
+When a read returns the right data but increases latency or database pressure, investigate intermediate work before changing the business rule.
 
-The problem appears when two related collections are loaded in the same query. If a contract has several services and several associated companies, the join can repeat every service for every company:
+A practical sequence:
 
-`services × companies = intermediate rows`
+1. Use distributed tracing to find database spans that account for meaningful time. Compare query duration with total request duration.
+2. Inspect the generated SQL, execution plan, and rows produced before materialization. Two independent collections in the same query can multiply rows: `services × companies`.
+3. If that multiplication is confirmed, compare a single query with `AsSplitQuery()`. Account for the additional database round trips as well.
+4. Check for functions such as `UPPER` or `ToUpper` on filtered columns. Normalize at write time before comparing directly, then confirm the plan's behavior.
+5. Measure concurrency. More simultaneous messages multiply connection, CPU, I/O, and memory use.
 
-The application may rebuild the collections afterward, but the database has already paid the cost of generating and transporting those combinations.
+Validation must preserve eligibility criteria and functional results. A faster query that stops finding records is not a correct optimization.
 
-The investigation started with telemetry. Distributed tracing showed which database spans exceeded the observed threshold. Then, analysis of the generated SQL, cardinality, and filters revealed that the problem was in the read shape—not in the eligibility rule.
-
-The fix combined three decisions:
-
-- use `AsSplitQuery()` when two independent collections must be loaded;
-- normalize values at write time and compare the already-normalized column directly, without applying `UPPER`/`ToUpper` to the filtered field;
-- reduce message concurrency to balance throughput, connections, CPU, I/O, and database pressure.
-
-The important detail is that removing the query transformation is safe only when the write path guarantees the same convention. Otherwise, the optimization can become a correlation failure.
-
-Measuring duration alone is not enough. The SQL, intermediate rows, plan, buffers, and behavior under concurrency also need to be observed.
-
-The safest result to claim is not a universal latency percentage. It is the removal of unnecessary work: duplicated combinations, repeated transformations, and more simultaneous queries than the observed capacity could sustain.
-
-I wrote a longer Medium article about the approach, the trade-offs, and the validation required to improve query shape without changing the meaning of the result.
-
-Note: this account is based on an anonymized technical experience; proprietary details were omitted.
+Use evidence to decide: less work in SQL, equivalent results, and acceptable behavior under the observed concurrency.
 
 #Performance #Database #SoftwareArchitecture
 
 ## Publication Notes
 
-- Each language block is intended to be published separately.
+- Publish each language block separately.
+- Technical recommendations are general guidance; validate them against the target database and workload.
