@@ -22,7 +22,9 @@ O rastreamento aponta onde investigar; não explica sozinho a causa. Para cada l
 
 Uma consulta que inclui uma coleção relacionada pode ser adequada. O risco muda quando a mesma consulta raiz inclui duas coleções independentes.
 
-Considere um contrato com `S` serviços e `E` empresas associadas. Uma junção entre as duas coleções pode gerar até `S × E` combinações intermediárias para esse contrato. Com quatro serviços e três empresas, por exemplo, a consulta pode produzir doze combinações antes de o ORM reconstruir os objetos. O exemplo descreve o formato relacional; a cardinalidade real depende das relações e do SQL gerado.
+Para visualizar o mecanismo, considere uma entidade de domínio chamada `Contrato`, relacionada a duas coleções independentes: serviços e empresas associadas. `Contrato` é o nome usado neste exemplo; isso não afirma que exista uma tabela física com esse nome. O ponto relevante é a consulta raiz carregar as duas coleções.
+
+Se houver `S` serviços e `E` empresas associadas, uma junção pode gerar até `S × E` combinações intermediárias para essa entidade. Com quatro serviços e três empresas, por exemplo, a consulta pode produzir doze combinações antes de o ORM reconstruir os objetos. A cardinalidade real depende das relações e do SQL gerado.
 
 No plano e no SQL, compare as linhas estimadas e observadas nas junções. Verifique se cada serviço é repetido para cada empresa e se essas repetições existem apenas para transportar as duas coleções no mesmo resultado. Dados de teste pequenos podem esconder o custo: aumente a quantidade de itens relacionados e observe como o número de linhas cresce.
 
@@ -90,7 +92,9 @@ Tracing points to where to investigate; it does not explain the cause on its own
 
 A query that includes one related collection can be appropriate. The risk changes when the same root query includes two independent collections.
 
-Consider a contract with `S` services and `E` associated companies. A join across both collections can produce up to `S × E` intermediate combinations for that contract. With four services and three companies, for example, the query can produce twelve combinations before the ORM reconstructs the objects. This illustrates the relational shape; actual cardinality depends on the relationships and generated SQL.
+To make the mechanism concrete, consider a domain entity called `Contract` with two independent collections: services and associated companies. `Contract` is the name used in this example; it does not claim that a physical table has that exact name. What matters is that the root query loads both collections.
+
+If there are `S` services and `E` associated companies, a join can produce up to `S × E` intermediate combinations for that entity. With four services and three companies, for example, the query can produce twelve combinations before the ORM reconstructs the objects. Actual cardinality depends on the relationships and generated SQL.
 
 In the plan and SQL, compare estimated and observed rows at each join. Check whether every service repeats for every company and whether those repetitions exist only to carry both collections in one result. Small test datasets can hide the cost: increase the number of related items and observe how the row count grows.
 
