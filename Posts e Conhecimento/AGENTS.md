@@ -13,6 +13,8 @@ Antes de executar qualquer tarefa neste projeto:
 
 Se houver conflito, a instrucao direta do usuario tem prioridade, seguida por este arquivo, `config.yml` e as instrucoes especificas da skill.
 
+Ao criar, adaptar ou revisar conteúdo para Medium ou LinkedIn, aplique por padrão `01-skills/custom/impersonal-editorial-tone/SKILL.md`. Essa regra prevalece sobre sugestões de primeira pessoa de skills importadas e perfis de voz.
+
 ## Catalogo do projeto
 
 `config.yml` e o catalogo extensivel do repositorio. Ele nao substitui o `SKILL.md` e nao e uma configuracao automatica do OpenCode ou do Codex. Use-o para registrar o que existe e como cada artefato deve ser usado.

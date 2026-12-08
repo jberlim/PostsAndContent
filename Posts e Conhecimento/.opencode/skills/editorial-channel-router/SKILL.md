@@ -30,6 +30,7 @@ Depois da escolha:
 3. Leia o perfil em `.online-writing/` quando existir.
 4. Preserve a proveniencia das fontes e separe fatos, opinioes e afirmacoes pendentes.
 5. Use nomes em lowercase-kebab-case e siga o padrao de nomes registrado em `config.yml`.
+6. Carregue `01-skills/custom/impersonal-editorial-tone/SKILL.md` e aplique o padrão de tom ao redigir e revisar em qualquer canal.
 
 ## Roteamento
 
@@ -40,7 +41,6 @@ Carregue `01-skills/linkedin/skills/linkedin-skill/SKILL.md`.
 Para criacao de rascunho, aplique principalmente:
 
 - um hook especifico nas primeiras linhas;
-- linguagem em primeira pessoa quando sustentada pelo material;
 - paragrafos curtos, sem broetry;
 - no maximo tres hashtags e nenhuma chamada artificial para engajamento;
 - limite de 3.000 caracteres, salvo instrucoes mais restritivas da skill;

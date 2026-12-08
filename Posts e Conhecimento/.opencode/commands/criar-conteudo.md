@@ -9,7 +9,7 @@ Regras obrigatorias:
 1. Antes de escrever, editar ou salvar qualquer conteudo, use a ferramenta de perguntas com esta pergunta exata: "Voce deseja criar para LinkedIn, Medium ou Ambos?"
 2. Ofereca somente estas opcoes: `LinkedIn`, `Medium` e `Ambos`. Nao escolha um canal por inferencia e nao prossiga sem uma resposta explicita.
 3. Leia `AGENTS.md`, `config.yml` e os materiais relevantes em `00-inbox/`, `02-conteudos/01-ideias/`, `03-referencias/`, `06-conhecimentos/` e `07-dados/` antes da redacao.
-4. Carregue a skill local `editorial-channel-router` e, conforme a resposta, as skills de producao existentes:
+4. Carregue as skills locais `editorial-channel-router` e `impersonal-editorial-tone` e, conforme a resposta, as skills de producao existentes:
    - `LinkedIn`: `linkedin-skill`.
    - `Medium`: `create-medium-post`.
    - `Ambos`: use as duas skills e produza duas adaptacoes nativas, nunca uma copia literal.
